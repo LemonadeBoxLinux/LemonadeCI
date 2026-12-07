@@ -1,0 +1,78 @@
+
+name: Build LemonadeBox
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            gcc \
+            g++ \
+            make \
+            binutils \
+            perl \
+            git \
+            curl \
+            xz-utils \
+            ca-certificates \
+            wget \
+            gnupg \
+            lsb-release \
+            pkg-config
+
+      - name: Install LLVM 23
+        run: |
+          wget https://apt.llvm.org/llvm.sh -O llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 23
+
+          sudo apt-get install -y clang-23 lld-23
+
+      - name: Link LLVM binaries
+        run: |
+          sudo ln -sfn /usr/bin/clang-23 /usr/bin/clang
+          sudo ln -sfn /usr/bin/clang++-23 /usr/bin/clang++
+          sudo ln -sfn /usr/bin/ld.lld-23 /usr/bin/ld.lld
+
+          clang --version
+          clang++ --version
+          ld.lld --version
+          gcc --version
+          perl --version
+          make --version
+
+      - name: Clone LemonadeBox
+        run: |
+          git clone https://github.com/LemonadeBoxLinux/LemonadeBox.git
+
+      - name: Build LemonadeBox
+        working-directory: LemonadeBox
+        env:
+          CC: /usr/bin/clang
+          CXX: /usr/bin/clang++
+          OPENSSL_ARCH: linux-x86_64
+        run: |
+          export PKG_CONFIG_PATH="$PWD/external/curl/install/lib/pkgconfig"
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Upload LemonadeBox
+        uses: actions/upload-artifact@v4
+        with:
+          name: lemonadebox
+          path: LemonadeBox/lemonadebox_amd64.tar.xz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
